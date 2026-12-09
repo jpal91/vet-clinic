@@ -33,7 +33,10 @@ CREATE TABLE PawsWell.Medication (
     Form VARCHAR(50) NOT NULL,
     Measurement VARCHAR(5) NOT NULL,
     MinDose SMALLINT NOT NULL,
-    MaxDose SMALLINT NOT NULL
+    MaxDose SMALLINT NOT NULL,
+
+    CONSTRAINT Chk_Medication_Min_Max_Dose
+        CHECK (MinDose <= MaxDose)
 );
 
 CREATE TABLE PawsWell.Pet (
@@ -47,6 +50,12 @@ CREATE TABLE PawsWell.Pet (
     InsuranceProvider VARCHAR(50),
     PolicyNumber VARCHAR(30),
 
+    CONSTRAINT Chk_Pet_Sex
+        CHECK (Sex in ('M', 'F')),
+
+    CONSTRAINT Chk_Pet_Species
+        CHECK (Species in ('Dog', 'Cat')),
+
     CONSTRAINT Fk_Pet_Owner
         FOREIGN KEY (OwnerID)
         REFERENCES PawsWell.Owner (OwnerID)
@@ -58,6 +67,9 @@ CREATE TABLE PawsWell.Staff (
     FirstName VARCHAR(255) NOT NULL,
     LastName VARCHAR(255) NOT NULL,
     StaffType CHAR(10) NOT NULL,
+
+    CONSTRAINT Chk_Staff_StaffType
+        CHECK (StaffType in ('Vet', 'Technician')),
 
     CONSTRAINT Fk_Staff_Clinic
         FOREIGN KEY (ClinicID)
@@ -75,6 +87,15 @@ CREATE TABLE PawsWell.Visit (
     PetWeightPounds TINYINT NOT NULL,
     AmountPaid DECIMAL(7,2) NOT NULL,
     PaymentMethod CHAR(6),
+
+    CONSTRAINT Chk_Visit_PaymentMethod
+        CHECK (PaymentMethod in ('Cash', 'Credit', 'Check')),
+
+    CONSTRAINT Chk_Visit_AmountPaid
+        CHECK (AmountPaid >= 0),
+
+    CONSTRAINT Chk_Visit_VisitType
+        CHECK (VisitType IN ('Initial Visit', 'Wellness', 'Sick', 'Emergency', 'Surgery', 'Dental', 'End of Life Care')),
 
     CONSTRAINT Fk_Visit_Pet
         FOREIGN KEY (PetID)
@@ -112,6 +133,9 @@ CREATE TABLE PawsWell.VisitService (
 
     PRIMARY KEY (VisitID, ServiceID),
 
+    CONSTRAINT Chk_VisitService_Quantity
+        CHECK (Quantity > 0),
+
     CONSTRAINT Fk_VisitService_Visit
         FOREIGN KEY (VisitID)
         REFERENCES PawsWell.Visit (VisitID),
@@ -128,6 +152,9 @@ CREATE TABLE PawsWell.Prescription (
     Quantity TINYINT NOT NULL,
 
     PRIMARY KEY (VisitID, MedicationID),
+
+    CONSTRAINT Chk_Prescription_Quantity
+        CHECK (Quantity > 0),
 
     CONSTRAINT Fk_Prescription_Visit
         FOREIGN KEY (VisitID)

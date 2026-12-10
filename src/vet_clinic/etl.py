@@ -222,7 +222,8 @@ def create_owner(df: Series, idx: int) -> Owner:
 
 def create_owners(visits: DataFrame) -> dict[str, Owner]:
     owners = {}
-    for i, (_, row) in enumerate(visits.iterrows()):
+    i = 0
+    for _, row in visits.iterrows():
         owner = create_owner(row, i)
         key = owner.key()
 
@@ -234,6 +235,7 @@ def create_owners(visits: DataFrame) -> dict[str, Owner]:
             current.zip_code = owner.zip_code
         else:
             owners[key] = owner
+            i += 1
 
     return owners
 
@@ -324,8 +326,9 @@ def create_medications(df: DataFrame) -> dict[str, Medication]:
 
 def create_pets(visits: DataFrame, owners: dict[str, Owner]) -> dict[str, Pet]:
     pets = {}
+    i = 0
 
-    for i, (_, row) in enumerate(visits.iterrows()):
+    for _, row in visits.iterrows():
         first, last = row["OwnerFirstName"], row["OwnerLastName"]
         owner = owners[f"{first}{last}"]
         pet_name = row["PetName"]
@@ -345,6 +348,7 @@ def create_pets(visits: DataFrame, owners: dict[str, Owner]) -> dict[str, Pet]:
             insurance_provider=row["InsuranceProvider"],
             policy_number=row["PolicyNumber"],
         )
+        i += 1
 
     return pets
 
@@ -460,22 +464,17 @@ def load_data_from_excel() -> dict[str, DataFrame]:
 
 
 def parse_visits_rows(df: DataFrame) -> DataFrame:
-    visits = (
-        df
-        # .astype(object)
-        # .where(df.notna(), None)
-        .transform({
-            **{col: lambda x: x for col in df.columns},
-            "VisitDate": clean_date,
-            "Clinic": lambda x: x.removeprefix("PawsWell - "),
-            "PetDOB": clean_date,
-            "ClinicPhone": clean_phone_num,
-            "OwnerPhone": clean_phone_num,
-            "PetWeightLbs": int,
-            "InvoiceTotal": float,
-            "AmountPaid": float,
-        }).sort_values(by="VisitDate")
-    )
+    visits = df.transform({
+        **{col: lambda x: x for col in df.columns},
+        "VisitDate": clean_date,
+        "Clinic": lambda x: x.removeprefix("PawsWell - "),
+        "PetDOB": clean_date,
+        "ClinicPhone": clean_phone_num,
+        "OwnerPhone": clean_phone_num,
+        "PetWeightLbs": int,
+        "InvoiceTotal": float,
+        "AmountPaid": float,
+    }).sort_values(by="VisitDate")
 
     return visits
 

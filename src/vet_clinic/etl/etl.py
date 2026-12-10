@@ -55,7 +55,7 @@ def create_clinics(df: DataFrame) -> dict[str, Clinic]:
             clinic_name=row["ClinicName"],
             phone_number_text=clean_phone_num(row["ClinicPhone"]),
         )
-        for i, (_, row) in enumerate(df.iterrows())
+        for i, (_, row) in enumerate(df.iterrows(), start=1)
     }
 
     return clinics
@@ -80,7 +80,7 @@ def create_owner(df: Series, idx: int) -> Owner:
 
 def create_owners(visits: DataFrame) -> dict[str, Owner]:
     owners = {}
-    i = 0
+    i = 1
     for _, row in visits.iterrows():
         owner = create_owner(row, i)
         key = owner.key()
@@ -178,19 +178,20 @@ def create_medications(df: DataFrame) -> dict[str, Medication]:
             min_dose=int(row["MinDosage"]),
             max_dose=int(row["MaxDosage"]),
         )
-        for i, (_, row) in enumerate(df.iterrows())
+        for i, (_, row) in enumerate(df.iterrows(), start=1)
     }
 
 
 def create_pets(visits: DataFrame, owners: dict[str, Owner]) -> dict[str, Pet]:
     pets = {}
-    i = 0
+    i = 1
 
     for _, row in visits.iterrows():
         first, last = row["OwnerFirstName"], row["OwnerLastName"]
         owner = owners[f"{first}{last}"]
         pet_name = row["PetName"]
-        key = f"{pet_name}{owner.owner_ID}"
+        pet_dob = row["PetDOB"]
+        key = f"{pet_name}{owner.owner_ID}{pet_dob}"
 
         if key in pets:
             continue
@@ -199,7 +200,7 @@ def create_pets(visits: DataFrame, owners: dict[str, Owner]) -> dict[str, Pet]:
             pet_ID=i,
             owner_ID=owner.owner_ID,
             pet_name=pet_name,
-            date_of_birth=row["PetDOB"],
+            date_of_birth=pet_dob,
             sex=row["PetSex"],
             species=row["Species"],
             breed=row["Breed"],
@@ -213,7 +214,7 @@ def create_pets(visits: DataFrame, owners: dict[str, Owner]) -> dict[str, Pet]:
 
 def create_staff(cdf: DataFrame, clinic_map: dict[str, Clinic]) -> dict[str, Staff]:
     staff = {}
-    idx = 0
+    idx = 1
 
     for _, row in cdf.iterrows():
         clinic = row["ClinicName"]
@@ -273,10 +274,11 @@ def create_visits(
     visit_prescriptions = []
     visit_technicians = []
 
-    for i, (_, row) in enumerate(vdf.iterrows()):
+    for i, (_, row) in enumerate(vdf.iterrows(), start=1):
         first, last = row["OwnerFirstName"], row["OwnerLastName"]
         owner = owners[f"{first}{last}"]
-        pet = pets[f"{row['PetName']}{owner.owner_ID}"]
+        pet_name, pet_dob = row["PetName"], row["PetDOB"]
+        pet = pets[f"{pet_name}{owner.owner_ID}{pet_dob}"]
         clinic = clinics[row["Clinic"]]
         vet: Staff = next(
             iter([v for v in staff.values() if v.is_same_as(row["AttendingVet"])])
@@ -331,7 +333,7 @@ def parse_visits_rows(df: DataFrame) -> DataFrame:
         "PetWeightLbs": int,
         "InvoiceTotal": float,
         "AmountPaid": float,
-    }).sort_values(by="VisitDate")
+    }).sort_values(by="InvoiceNo")
 
     return visits
 
@@ -403,28 +405,4 @@ def run_pipeline():
 
 
 if __name__ == "__main__":
-    # add_str = "4146 Daniel Burgs Common, Charlotte, NC"
-    # add = Address(add_str)
-    # print(add.address, add.city, add.state, add.zip_code)
-
-    # phone = "(919)789-3414"7
-    # phone = "9197893414"
-    # phone = "919-789-3414"
-    # print(clean_phone_num(phone))
-
-    # for d in ["2008/01/02", "2008-01-03", "01/04/2008"]:
-    #     print(clean_dob(d))
-
-    # sheets = load_data_from_excel()
-    # visits = sheets["visit"]
-    # visits["VisitDate"] = visits["VisitDate"].transform(clean_date)
-    # print(visits.head())
-
-    # print(Medication.columns())
-    # clinic = Clinic(clinic_ID=1, clinic_name="Test", phone_number_text="9195551234")
-    # print(clinic.__dict__)
-    # srv = "New Patient Exam ($80.00)"
-    # match = SERVICE_REGEX.match(srv)
-    # print(srv)
-
     run_pipeline()

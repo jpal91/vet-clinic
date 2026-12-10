@@ -22,10 +22,11 @@ class Address:
 
         assert matches is not None
 
-        self.address = matches.group(1)
-        self.city = matches.group(2)
-        self.state = matches.group(3)
-        self.zip_code = matches.group(4)
+        self.address = matches.group(1).strip()
+        self.city = matches.group(2).strip()
+        self.state = matches.group(3).strip()
+        zip_code = matches.group(4)
+        self.zip_code = zip_code.strip() if zip_code else None
 
 
 @dataclass
@@ -42,6 +43,8 @@ class ToExcel:
         vals = [
             f"'{v.replace("'", "''")}'"
             if isinstance(v, str) and v != ""
+            else f"'{v}'"
+            if isinstance(v, date)
             else "null"
             if v is None or v == ""
             else str(v)
@@ -112,9 +115,6 @@ class Pet(ToExcel):
     breed: str
     insurance_provider: str | None = None
     policy_number: str | None = None
-
-    def __eq__(self, other):
-        return self.pet_name == other.pet_name
 
 
 @dataclass

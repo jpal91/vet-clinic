@@ -4,9 +4,9 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Literal
 
-from .faker_instance import fake
+from vet_clinic.data import DATA_PATH
 
-DATA_PATH = Path(__file__).resolve().parents[3] / "data"
+from .faker_instance import fake
 
 
 def dirty_date(d: date) -> str:

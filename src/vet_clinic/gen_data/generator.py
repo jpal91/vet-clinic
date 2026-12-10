@@ -8,10 +8,11 @@ from typing import ClassVar
 
 import pandas as pd
 
+from vet_clinic.data import DATA_PATH
+
 from .faker_instance import fake
 from .providers import DirtyAddressProvider, PetProvider, VetProvider
 from .utils import (
-    DATA_PATH,
     Medication,
     Service,
     VisitType,

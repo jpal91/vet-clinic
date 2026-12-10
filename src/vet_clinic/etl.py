@@ -12,6 +12,7 @@ from vet_clinic.data import DATA_PATH
 ADDRESS_REGEX = re.compile(r"(\d+[A-Za-z \.]+),([\w ]+), (\w{2})( \d+)?")
 PHONE_NUMBER_REGEX = re.compile(r"\(?(\d{3})(\)|-)?(\d{3})-?(\d{4})")
 SERVICE_REGEX = re.compile(r"([\w\s]+)\(\$([\d\.]+)\)")
+PRESCRIPTIONS_REGEX = re.compile(r"([\w \(\)]+)(\d+)\w*\s+x(\d+)")
 
 VET_DOCTOR_NAME_REGEX = re.compile(r"Dr. (\w\.?) (\w+)")
 VET_NAME_REGEX = re.compile(r"(\w+), (\w+)")
@@ -69,6 +70,14 @@ class Medication:
     measurement: str
     min_dose: int
     max_dose: int
+
+
+@dataclass
+class Prescription:
+    visit_ID: int
+    medication_ID: int
+    dose_amount: int
+    quantity: int
 
 
 @dataclass
@@ -220,8 +229,8 @@ def create_visit_services(
         matches = SERVICE_REGEX.match(srv)
         assert matches is not None
 
-        service_type = matches.group(1)
-        price_charged = matches.group(2)
+        service_type = matches.group(1).strip()
+        price_charged = matches.group(2).strip()
         service = service_map[service_type]
 
         if service_type in services:
@@ -248,6 +257,32 @@ def create_services(df: DataFrame) -> dict[str, Service]:
         )
         for i, (_, row) in enumerate(df.iterrows())
     }
+
+
+def create_prescriptions(
+    prescriptions_str: str, medications: dict[str, Medication], vid: int
+) -> list[Prescription]:
+    prescriptions = []
+
+    for med in prescriptions_str.split(";"):
+        matches = PRESCRIPTIONS_REGEX.match(med)
+        assert matches is not None
+
+        med = matches.group(1).strip()
+        dose = int(matches.group(2))
+        quantity = int(matches.group(3))
+        medication = medications[med]
+
+        prescriptions.append(
+            Prescription(
+                visit_ID=vid,
+                medication_ID=medication.medication_ID,
+                dose_amount=dose,
+                quantity=quantity,
+            )
+        )
+
+    return prescriptions
 
 
 def create_medications(df: DataFrame) -> dict[str, Medication]:
@@ -328,6 +363,7 @@ def create_visits(
     staff: dict[str, Staff],
     clinics: dict[str, Clinic],
     services: dict[str, Service],
+    medications: dict[str, Medication],
 ):
     visits = {}
 
@@ -351,6 +387,7 @@ def create_visits(
             payment_method=row["PaymentMethod"],
         )
         visit_services = create_visit_services(row["Services"], services, i)
+        prescriptions = create_prescriptions(row["Prescriptions"], medications, i)
 
 
 def parse_visits_rows(df: DataFrame) -> DataFrame:

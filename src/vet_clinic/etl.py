@@ -12,6 +12,9 @@ from vet_clinic.data import DATA_PATH
 ADDRESS_REGEX = re.compile(r"(\d+[A-Za-z \.]+),([\w ]+), (\w{2})( \d+)?")
 PHONE_NUMBER_REGEX = re.compile(r"\(?(\d{3})(\)|-)?(\d{3})-?(\d{4})")
 
+VET_DOCTOR_NAME_REGEX = re.compile(r"Dr. (\w\.?) (\w+)")
+VET_NAME_REGEX = re.compile(r"(\w+), (\w+)")
+
 
 class Address:
     def __init__(self, address: str):
@@ -42,22 +45,6 @@ class Owner:
 
 
 @dataclass
-class Pet:
-    pet_ID: int
-    owner_ID: int
-    pet_name: str
-    date_of_birth: date
-    sex: Literal["M", "F"]
-    species: Literal["Dog", "Cat"]
-    breed: str
-    insurance_provider: str | None = None
-    policy_number: str | None = None
-
-    def __eq__(self, other):
-        return self.pet_name == other.pet_name
-
-
-@dataclass
 class Clinic:
     clinic_ID: int
     clinic_name: str
@@ -81,6 +68,52 @@ class Medication:
     measurement: str
     min_dose: int
     max_dose: int
+
+
+@dataclass
+class Pet:
+    pet_ID: int
+    owner_ID: int
+    pet_name: str
+    date_of_birth: date
+    sex: Literal["M", "F"]
+    species: Literal["Dog", "Cat"]
+    breed: str
+    insurance_provider: str | None = None
+    policy_number: str | None = None
+
+    def __eq__(self, other):
+        return self.pet_name == other.pet_name
+
+
+@dataclass
+class Staff:
+    staff_ID: int
+    clinic_ID: int
+    first_name: str
+    last_name: str
+    staff_type: str
+
+    def is_same_as(self, name: str) -> bool:
+        if name == f"{self.first_name} {self.last_name}":
+            return True
+
+        match = VET_DOCTOR_NAME_REGEX.match(name)
+
+        if match is None:
+            match = VET_NAME_REGEX.match(name)
+            assert match is not None
+            first_name_or_initial = match.group(2)
+            last_name = match.group(1)
+        else:
+            assert match is not None
+            first_name_or_initial = match.group(1)[0]
+            last_name = match.group(2)
+
+        return (
+            self.first_name == first_name_or_initial
+            or self.first_name.startswith(first_name_or_initial)
+        ) and self.last_name == last_name
 
 
 def clean_phone_num(raw_num: str):
@@ -182,6 +215,77 @@ def create_medications(df: DataFrame) -> dict[str, Medication]:
     }
 
 
+def create_pets(visits: DataFrame, owners: dict[str, Owner]) -> dict[str, Pet]:
+    pets = {}
+
+    for i, (_, row) in enumerate(visits.iterrows()):
+        first, last = row["OwnerFirstName"], row["OwnerLastName"]
+        owner = owners[f"{first}{last}"]
+
+        pets[row["PetName"]] = Pet(
+            pet_ID=i,
+            owner_ID=owner.owner_ID,
+            pet_name=row["PetName"],
+            date_of_birth=row["PetDOB"],
+            sex=row["PetSex"],
+            species=row["Species"],
+            breed=row["Breed"],
+            insurance_provider=row["InsuranceProvider"],
+            policy_number=row["PolicyNumber"],
+        )
+
+    return pets
+
+
+def create_staff(cdf: DataFrame, clinic_map: dict[str, Clinic]) -> dict[str, Staff]:
+    staff = {}
+    idx = 0
+
+    for _, row in cdf.iterrow():
+        clinic = row["ClinicName"]
+        clinic_id = clinic_map[clinic].clinic_ID
+        vets: list[str] = row["Veternarians"].split(";")
+        techs: list[str] = row["Technicians"].split(";")
+
+        for name in vets:
+            f, l = name.split(" ")
+            staff[name] = Staff(
+                staff_ID=idx,
+                clinic_ID=clinic_id,
+                first_name=f,
+                last_name=l,
+                staff_type="Vet",
+            )
+            idx += 1
+
+        for name in techs:
+            f, l = name.split(" ")
+            staff[name] = Staff(
+                staff_ID=idx,
+                clinic_ID=clinic_id,
+                first_name=f,
+                last_name=l,
+                staff_type="Technician",
+            )
+            idx += 1
+
+    return staff
+
+
+def create_visits(
+    vdf: DataFrame,
+    pets: dict[str, Pet],
+    staff: dict[str, Staff],
+    clinics: dict[str, Clinic],
+):
+    visits = {}
+
+    for i, (_, row) in enumerate(vdf.iterrows()):
+        pet = pets[row["PetName"]]
+        clinic = clinics[row["Clinic"]]
+        vet = [v for v in staff.values() if v.is_same_as(row["AttendingVet"])][0]
+
+
 def parse_visits_rows(df: DataFrame) -> DataFrame:
     visits = df.transform({
         "VisitDate": clean_date,
@@ -198,11 +302,14 @@ def parse_visits_rows(df: DataFrame) -> DataFrame:
 
 
 def transform_rows(sheets: dict[str, DataFrame]):
-    visits = parse_visits_rows(sheets["visit"])
-    owners = create_owners(visits)
+    visits_df = parse_visits_rows(sheets["visit"])
+    owners = create_owners(visits_df)
     clinics = create_clinics(sheets["clinic"])
     services = create_services(sheets["service"])
     medications = create_medications(sheets["medication"])
+
+    pets = create_pets(visits_df, owners)
+    staff = create_staff(sheets["clinic"], clinics)
 
 
 if __name__ == "__main__":

@@ -135,7 +135,7 @@ def create_services(df: DataFrame) -> dict[str, Service]:
             service_type=row["Category"],
             cost=row["Cost"],
         )
-        for i, (_, row) in enumerate(df.iterrows())
+        for i, (_, row) in enumerate(df.iterrows(), start=1)
     }
 
 

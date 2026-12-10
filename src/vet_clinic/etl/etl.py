@@ -6,7 +6,7 @@ from typing import Any
 import pandas as pd
 from pandas import DataFrame, Series
 
-from vet_clinic.data import DATA_PATH
+from vet_clinic.data import DATA_PATH, SQL_PATH
 from vet_clinic.etl.types import (
     PHONE_NUMBER_REGEX,
     PRESCRIPTIONS_REGEX,
@@ -376,11 +376,9 @@ def create_normalized_excel(cleaned: dict[str, list[ToExcel]]):
 
 
 def gen_sql(cleaned: dict[str, list[ToExcel]]):
-    path = DATA_PATH / "seed.sql"
+    path = SQL_PATH / "002_seed.sql"
     out = ""
     for key, table in cleaned.items():
-        if key == "Visit":
-            continue
         columns = f"({','.join(table[0].columns())})"
         rows = ",\n".join([r.sql_insert_row() for r in table])
 

@@ -11,10 +11,10 @@ from vet_clinic.data import DATA_PATH
 
 ADDRESS_REGEX = re.compile(r"(\d+[A-Za-z \.]+),([\w ]+), (\w{2})( \d+)?")
 PHONE_NUMBER_REGEX = re.compile(r"\(?(\d{3})(\)|-)?(\d{3})-?(\d{4})")
-SERVICE_REGEX = re.compile(r"([\w\s]+)\(\$([\d\.]+)\)")
-PRESCRIPTIONS_REGEX = re.compile(r"([\w \(\)]+)(\d+)\w*\s+x(\d+)")
+SERVICE_REGEX = re.compile(r"([\w\s/()\-]+)\(\$([\d\.]+)\)")
+PRESCRIPTIONS_REGEX = re.compile(r"([\w \-()/]+)\s(\d+)\w*\s+x(\d+)")
 
-VET_DOCTOR_NAME_REGEX = re.compile(r"Dr. (\w\.?) (\w+)")
+VET_DOCTOR_NAME_REGEX = re.compile(r"Dr.\s?(\w\.?)? (\w+)")
 VET_NAME_REGEX = re.compile(r"(\w+), (\w+)")
 
 
@@ -31,7 +31,17 @@ class Address:
 
 
 @dataclass
-class Owner:
+class ToExcel:
+    @classmethod
+    def columns(cls) -> list[str]:
+        return [to_pascal_case(t) for t in cls.__dataclass_fields__]
+
+    def data_row(self) -> list[Any]:
+        return list(self.__dict__.values())
+
+
+@dataclass
+class Owner(ToExcel):
     owner_ID: int
     first_name: str
     last_name: str
@@ -47,14 +57,14 @@ class Owner:
 
 
 @dataclass
-class Clinic:
+class Clinic(ToExcel):
     clinic_ID: int
     clinic_name: str
     phone_number_text: str
 
 
 @dataclass
-class Service:
+class Service(ToExcel):
     service_ID: int
     service_name: str
     service_type: str
@@ -62,7 +72,7 @@ class Service:
 
 
 @dataclass
-class Medication:
+class Medication(ToExcel):
     medication_ID: int
     medication_name: str
     category: str
@@ -73,7 +83,7 @@ class Medication:
 
 
 @dataclass
-class Prescription:
+class Prescription(ToExcel):
     visit_ID: int
     medication_ID: int
     dose_amount: int
@@ -81,7 +91,7 @@ class Prescription:
 
 
 @dataclass
-class Pet:
+class Pet(ToExcel):
     pet_ID: int
     owner_ID: int
     pet_name: str
@@ -97,7 +107,7 @@ class Pet:
 
 
 @dataclass
-class Staff:
+class Staff(ToExcel):
     staff_ID: int
     clinic_ID: int
     first_name: str
@@ -117,7 +127,7 @@ class Staff:
             last_name = match.group(1)
         else:
             assert match is not None
-            first_name_or_initial = match.group(1)[0]
+            first_name_or_initial = (match.group(1) or "").removesuffix(".")
             last_name = match.group(2)
 
         return (
@@ -127,7 +137,7 @@ class Staff:
 
 
 @dataclass
-class Visit:
+class Visit(ToExcel):
     visit_ID: int
     pet_ID: int
     vet_ID: int
@@ -141,7 +151,7 @@ class Visit:
 
 
 @dataclass
-class VisitService:
+class VisitService(ToExcel):
     visit_ID: int
     service_ID: int
     quantity: int
@@ -149,9 +159,13 @@ class VisitService:
 
 
 @dataclass
-class VisitTechnician:
+class VisitTechnician(ToExcel):
     visit_ID: int
     staff_ID: int
+
+
+def to_pascal_case(title: str) -> str:
+    return "".join([word.capitalize() for word in title.split("_")])
 
 
 def clean_phone_num(raw_num: str):
@@ -176,18 +190,6 @@ def clean_date(raw_dob: str) -> date:
     return res
 
 
-def load_data_from_excel() -> dict[str, DataFrame]:
-    sheets = {}
-
-    with pd.ExcelFile(DATA_PATH / "PawsWell_Visits_0nf.xlsx") as xlsx:
-        sheets["visit"] = pd.read_excel(xlsx, "PawsWell_Visits")
-        sheets["clinic"] = pd.read_excel(xlsx, "Supplement_Clinics")
-        sheets["services"] = pd.read_excel(xlsx, "Supplement_Services")
-        sheets["medications"] = pd.read_excel(xlsx, "Supplement_Medications")
-
-    return sheets
-
-
 def create_owner(df: Series, idx: int) -> Owner:
     address = Address(df["OwnerAddress"])
     customer = Owner(
@@ -206,12 +208,11 @@ def create_owner(df: Series, idx: int) -> Owner:
 
 
 def create_clinics(df: DataFrame) -> dict[str, Clinic]:
-    df = df.transform({"ClinicPhone": clean_phone_num})
     clinics = {
         row["ClinicName"]: Clinic(
             clinic_ID=i,
             clinic_name=row["ClinicName"],
-            phone_number_text=row["ClinicPhone"],
+            phone_number_text=clean_phone_num(row["ClinicPhone"]),
         )
         for i, (_, row) in enumerate(df.iterrows())
     }
@@ -232,6 +233,8 @@ def create_visit_services(
     services = {}
 
     for srv in services_str.split(";"):
+        if not srv:
+            continue
         matches = SERVICE_REGEX.match(srv)
         assert matches is not None
 
@@ -271,6 +274,8 @@ def create_prescriptions(
     prescriptions = []
 
     for med in prescriptions_str.split(";"):
+        if not med:
+            continue
         matches = PRESCRIPTIONS_REGEX.match(med)
         assert matches is not None
 
@@ -332,10 +337,10 @@ def create_staff(cdf: DataFrame, clinic_map: dict[str, Clinic]) -> dict[str, Sta
     staff = {}
     idx = 0
 
-    for _, row in cdf.iterrow():
+    for _, row in cdf.iterrows():
         clinic = row["ClinicName"]
         clinic_id = clinic_map[clinic].clinic_ID
-        vets: list[str] = row["Veternarians"].split(";")
+        vets: list[str] = row["Veterinarians"].split(";")
         techs: list[str] = row["Technicians"].split(";")
 
         for name in vets:
@@ -392,9 +397,9 @@ def create_visits(
     for i, (_, row) in enumerate(vdf.iterrows()):
         pet = pets[row["PetName"]]
         clinic = clinics[row["Clinic"]]
-        vet: Staff = next([
-            v for v in staff.values() if v.is_same_as(row["AttendingVet"])
-        ])  # ty: ignore
+        vet: Staff = next(
+            iter([v for v in staff.values() if v.is_same_as(row["AttendingVet"])])
+        )
 
         visit = Visit(
             visit_ID=i,
@@ -404,10 +409,11 @@ def create_visits(
             invoice_number=row["InvoiceNo"],
             visit_date=row["VisitDate"],
             visit_type=row["VisitType"],
-            pet_weight_pounds=row["PetWeight"],
+            pet_weight_pounds=row["PetWeightLbs"],
             amount_paid=row["AmountPaid"],
             payment_method=row["PaymentMethod"],
         )
+        # print(row, type(row["Prescriptions"]))
         v_services = create_visit_services(row["Services"], services, i)
         v_prescriptions = create_prescriptions(row["Prescriptions"], medications, i)
         v_techs = create_visit_technicians(row["Technicians"], staff, i)
@@ -420,30 +426,50 @@ def create_visits(
     return visits, visit_services, visit_prescriptions, visit_technicians
 
 
+def load_data_from_excel() -> dict[str, DataFrame]:
+    sheets = {}
+
+    with pd.ExcelFile(DATA_PATH / "PawsWell_Visits_0nf.xlsx") as xlsx:
+        sheets["visits"] = pd.read_excel(
+            xlsx, "PawsWell_Visits", dtype=str, keep_default_na=False
+        )
+        sheets["clinics"] = pd.read_excel(xlsx, "Supplement_Clinics")
+        sheets["services"] = pd.read_excel(xlsx, "Supplement_Services")
+        sheets["medications"] = pd.read_excel(xlsx, "Supplement_Medications")
+
+    return sheets
+
+
 def parse_visits_rows(df: DataFrame) -> DataFrame:
-    visits = df.transform({
-        "VisitDate": clean_date,
-        "Clinic": lambda x: x.removeprefix("PawsWell - "),
-        "PetDOB": clean_date,
-        "ClinicPhone": clean_phone_num,
-        "OwnerPhone": clean_phone_num,
-        "PetWeight": int,
-        "InvoiceTotal": float,
-        "AmountPaid": float,
-    }).sort_values(by="VisitDate")
+    visits = (
+        df
+        # .astype(object)
+        # .where(df.notna(), None)
+        .transform({
+            **{col: lambda x: x for col in df.columns},
+            "VisitDate": clean_date,
+            "Clinic": lambda x: x.removeprefix("PawsWell - "),
+            "PetDOB": clean_date,
+            "ClinicPhone": clean_phone_num,
+            "OwnerPhone": clean_phone_num,
+            "PetWeightLbs": int,
+            "InvoiceTotal": float,
+            "AmountPaid": float,
+        }).sort_values(by="VisitDate")
+    )
 
     return visits
 
 
-def clean_and_serialize_rows(sheets: dict[str, DataFrame]) -> dict[str, Any]:
-    visits_df = parse_visits_rows(sheets["visit"])
+def clean_and_serialize_rows(sheets: dict[str, DataFrame]) -> dict[str, list[Any]]:
+    visits_df = parse_visits_rows(sheets["visits"])
     owners = create_owners(visits_df)
-    clinics = create_clinics(sheets["clinic"])
-    services = create_services(sheets["service"])
-    medications = create_medications(sheets["medication"])
+    clinics = create_clinics(sheets["clinics"])
+    services = create_services(sheets["services"])
+    medications = create_medications(sheets["medications"])
 
     pets = create_pets(visits_df, owners)
-    staff = create_staff(sheets["clinic"], clinics)
+    staff = create_staff(sheets["clinics"], clinics)
     visits, v_services, prescriptions, v_techs = create_visits(
         visits_df, pets, staff, clinics, services, medications
     )
@@ -460,6 +486,24 @@ def clean_and_serialize_rows(sheets: dict[str, DataFrame]) -> dict[str, Any]:
         "Prescription": prescriptions,
         "VisitTechnician": v_techs,
     }
+
+
+def create_normalized_excel(cleaned: dict[str, list[ToExcel]]):
+    path = DATA_PATH / "PawsWell_Visits_normalized.xlsx"
+    dataframes = {
+        k: pd.DataFrame([item.data_row() for item in v], columns=v[0].columns())
+        for k, v in cleaned.items()
+    }
+
+    with pd.ExcelWriter(path) as writer:
+        for key, val in dataframes.items():
+            val.to_excel(writer, sheet_name=key, index=False)
+
+
+def run_pipeline():
+    data = load_data_from_excel()
+    cleaned = clean_and_serialize_rows(data)
+    create_normalized_excel(cleaned)
 
 
 if __name__ == "__main__":
@@ -480,4 +524,11 @@ if __name__ == "__main__":
     # visits["VisitDate"] = visits["VisitDate"].transform(clean_date)
     # print(visits.head())
 
-    print(Medication.__dataclass_fields__.keys())
+    # print(Medication.columns())
+    # clinic = Clinic(clinic_ID=1, clinic_name="Test", phone_number_text="9195551234")
+    # print(clinic.__dict__)
+    # srv = "New Patient Exam ($80.00)"
+    # match = SERVICE_REGEX.match(srv)
+    # print(srv)
+
+    run_pipeline()

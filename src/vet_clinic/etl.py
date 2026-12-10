@@ -148,6 +148,12 @@ class VisitService:
     price_charged: float
 
 
+@dataclass
+class VisitTechnician:
+    visit_ID: int
+    staff_ID: int
+
+
 def clean_phone_num(raw_num: str):
     matches = PHONE_NUMBER_REGEX.match(raw_num)
 
@@ -357,6 +363,19 @@ def create_staff(cdf: DataFrame, clinic_map: dict[str, Clinic]) -> dict[str, Sta
     return staff
 
 
+def create_visit_technicians(
+    tech_str: str, staff_map: dict[str, Staff], vid: int
+) -> list[VisitTechnician]:
+    v_techs = []
+
+    for tech in tech_str.split(";"):
+        staff = staff_map[tech]
+
+        v_techs.append(VisitTechnician(visit_ID=vid, staff_ID=staff.staff_ID))
+
+    return v_techs
+
+
 def create_visits(
     vdf: DataFrame,
     pets: dict[str, Pet],
@@ -365,7 +384,10 @@ def create_visits(
     services: dict[str, Service],
     medications: dict[str, Medication],
 ):
-    visits = {}
+    visits = []
+    visit_services = []
+    visit_prescriptions = []
+    visit_technicians = []
 
     for i, (_, row) in enumerate(vdf.iterrows()):
         pet = pets[row["PetName"]]
@@ -386,8 +408,14 @@ def create_visits(
             amount_paid=row["AmountPaid"],
             payment_method=row["PaymentMethod"],
         )
-        visit_services = create_visit_services(row["Services"], services, i)
-        prescriptions = create_prescriptions(row["Prescriptions"], medications, i)
+        v_services = create_visit_services(row["Services"], services, i)
+        v_prescriptions = create_prescriptions(row["Prescriptions"], medications, i)
+        v_techs = create_visit_technicians(row["Technicians"], staff, i)
+
+        visits.append(visit)
+        visit_services.extend(v_services)
+        visit_prescriptions.extend(v_prescriptions)
+        visit_technicians.extend(v_techs)
 
 
 def parse_visits_rows(df: DataFrame) -> DataFrame:

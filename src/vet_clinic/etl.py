@@ -190,6 +190,19 @@ def clean_date(raw_dob: str) -> date:
     return res
 
 
+def create_clinics(df: DataFrame) -> dict[str, Clinic]:
+    clinics = {
+        row["ClinicName"]: Clinic(
+            clinic_ID=i,
+            clinic_name=row["ClinicName"],
+            phone_number_text=clean_phone_num(row["ClinicPhone"]),
+        )
+        for i, (_, row) in enumerate(df.iterrows())
+    }
+
+    return clinics
+
+
 def create_owner(df: Series, idx: int) -> Owner:
     address = Address(df["OwnerAddress"])
     customer = Owner(
@@ -207,24 +220,22 @@ def create_owner(df: Series, idx: int) -> Owner:
     return customer
 
 
-def create_clinics(df: DataFrame) -> dict[str, Clinic]:
-    clinics = {
-        row["ClinicName"]: Clinic(
-            clinic_ID=i,
-            clinic_name=row["ClinicName"],
-            phone_number_text=clean_phone_num(row["ClinicPhone"]),
-        )
-        for i, (_, row) in enumerate(df.iterrows())
-    }
-
-    return clinics
-
-
 def create_owners(visits: DataFrame) -> dict[str, Owner]:
-    return {
-        o.key(): o
-        for o in [create_owner(row, i) for i, (_, row) in enumerate(visits.iterrows())]
-    }
+    owners = {}
+    for i, (_, row) in enumerate(visits.iterrows()):
+        owner = create_owner(row, i)
+        key = owner.key()
+
+        if key in owners:
+            current = owners[key]
+            current.street_address = owner.street_address
+            current.city = owner.city
+            current.state = owner.state
+            current.zip_code = owner.zip_code
+        else:
+            owners[key] = owner
+
+    return owners
 
 
 def create_visit_services(
@@ -317,11 +328,16 @@ def create_pets(visits: DataFrame, owners: dict[str, Owner]) -> dict[str, Pet]:
     for i, (_, row) in enumerate(visits.iterrows()):
         first, last = row["OwnerFirstName"], row["OwnerLastName"]
         owner = owners[f"{first}{last}"]
+        pet_name = row["PetName"]
+        key = f"{pet_name}{owner.owner_ID}"
 
-        pets[row["PetName"]] = Pet(
+        if key in pets:
+            continue
+
+        pets[key] = Pet(
             pet_ID=i,
             owner_ID=owner.owner_ID,
-            pet_name=row["PetName"],
+            pet_name=pet_name,
             date_of_birth=row["PetDOB"],
             sex=row["PetSex"],
             species=row["Species"],
@@ -383,6 +399,7 @@ def create_visit_technicians(
 
 def create_visits(
     vdf: DataFrame,
+    owners: dict[str, Owner],
     pets: dict[str, Pet],
     staff: dict[str, Staff],
     clinics: dict[str, Clinic],
@@ -395,7 +412,9 @@ def create_visits(
     visit_technicians = []
 
     for i, (_, row) in enumerate(vdf.iterrows()):
-        pet = pets[row["PetName"]]
+        first, last = row["OwnerFirstName"], row["OwnerLastName"]
+        owner = owners[f"{first}{last}"]
+        pet = pets[f"{row['PetName']}{owner.owner_ID}"]
         clinic = clinics[row["Clinic"]]
         vet: Staff = next(
             iter([v for v in staff.values() if v.is_same_as(row["AttendingVet"])])
@@ -471,7 +490,7 @@ def clean_and_serialize_rows(sheets: dict[str, DataFrame]) -> dict[str, list[Any
     pets = create_pets(visits_df, owners)
     staff = create_staff(sheets["clinics"], clinics)
     visits, v_services, prescriptions, v_techs = create_visits(
-        visits_df, pets, staff, clinics, services, medications
+        visits_df, owners, pets, staff, clinics, services, medications
     )
 
     return {

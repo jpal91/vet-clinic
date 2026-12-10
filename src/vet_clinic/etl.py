@@ -2,7 +2,7 @@ import re
 from dataclasses import dataclass
 from datetime import date
 from datetime import datetime as dt
-from typing import Literal
+from typing import Any, Literal
 
 import pandas as pd
 from pandas import DataFrame, Series
@@ -383,7 +383,7 @@ def create_visits(
     clinics: dict[str, Clinic],
     services: dict[str, Service],
     medications: dict[str, Medication],
-):
+) -> tuple[list[Visit], list[VisitService], list[Prescription], list[VisitTechnician]]:
     visits = []
     visit_services = []
     visit_prescriptions = []
@@ -417,6 +417,8 @@ def create_visits(
         visit_prescriptions.extend(v_prescriptions)
         visit_technicians.extend(v_techs)
 
+    return visits, visit_services, visit_prescriptions, visit_technicians
+
 
 def parse_visits_rows(df: DataFrame) -> DataFrame:
     visits = df.transform({
@@ -433,7 +435,7 @@ def parse_visits_rows(df: DataFrame) -> DataFrame:
     return visits
 
 
-def transform_rows(sheets: dict[str, DataFrame]):
+def clean_and_serialize_rows(sheets: dict[str, DataFrame]) -> dict[str, Any]:
     visits_df = parse_visits_rows(sheets["visit"])
     owners = create_owners(visits_df)
     clinics = create_clinics(sheets["clinic"])
@@ -442,6 +444,22 @@ def transform_rows(sheets: dict[str, DataFrame]):
 
     pets = create_pets(visits_df, owners)
     staff = create_staff(sheets["clinic"], clinics)
+    visits, v_services, prescriptions, v_techs = create_visits(
+        visits_df, pets, staff, clinics, services, medications
+    )
+
+    return {
+        "Owner": list(owners.values()),
+        "Pet": list(pets.values()),
+        "Staff": list(staff.values()),
+        "Visit": visits,
+        "Clinic": list(clinics.values()),
+        "Service": list(services.values()),
+        "Medication": list(medications.values()),
+        "VisitService": v_services,
+        "Prescription": prescriptions,
+        "VisitTechnician": v_techs,
+    }
 
 
 if __name__ == "__main__":

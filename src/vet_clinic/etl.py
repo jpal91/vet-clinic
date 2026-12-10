@@ -11,6 +11,7 @@ from vet_clinic.data import DATA_PATH
 
 ADDRESS_REGEX = re.compile(r"(\d+[A-Za-z \.]+),([\w ]+), (\w{2})( \d+)?")
 PHONE_NUMBER_REGEX = re.compile(r"\(?(\d{3})(\)|-)?(\d{3})-?(\d{4})")
+SERVICE_REGEX = re.compile(r"([\w\s]+)\(\$([\d\.]+)\)")
 
 VET_DOCTOR_NAME_REGEX = re.compile(r"Dr. (\w\.?) (\w+)")
 VET_NAME_REGEX = re.compile(r"(\w+), (\w+)")
@@ -116,6 +117,28 @@ class Staff:
         ) and self.last_name == last_name
 
 
+@dataclass
+class Visit:
+    visit_ID: int
+    pet_ID: int
+    vet_ID: int
+    clinic_ID: int
+    invoice_number: int
+    visit_date: date
+    visit_type: str
+    pet_weight_pounds: str
+    amount_paid: float
+    payment_method: str
+
+
+@dataclass
+class VisitService:
+    visit_ID: int
+    service_ID: int
+    quantity: int
+    price_charged: float
+
+
 def clean_phone_num(raw_num: str):
     matches = PHONE_NUMBER_REGEX.match(raw_num)
 
@@ -186,6 +209,33 @@ def create_owners(visits: DataFrame) -> dict[str, Owner]:
         o.key(): o
         for o in [create_owner(row, i) for i, (_, row) in enumerate(visits.iterrows())]
     }
+
+
+def create_visit_services(
+    services_str: str, service_map: dict[str, Service], vid: int
+) -> list[VisitService]:
+    services = {}
+
+    for srv in services_str.split(";"):
+        matches = SERVICE_REGEX.match(srv)
+        assert matches is not None
+
+        service_type = matches.group(1)
+        price_charged = matches.group(2)
+        service = service_map[service_type]
+
+        if service_type in services:
+            services[service_type].quantity += 1
+            continue
+
+        services[service_type] = VisitService(
+            visit_ID=vid,
+            service_ID=service.service_ID,
+            quantity=1,
+            price_charged=float(price_charged),
+        )
+
+    return list(services.values())
 
 
 def create_services(df: DataFrame) -> dict[str, Service]:
@@ -277,13 +327,30 @@ def create_visits(
     pets: dict[str, Pet],
     staff: dict[str, Staff],
     clinics: dict[str, Clinic],
+    services: dict[str, Service],
 ):
     visits = {}
 
     for i, (_, row) in enumerate(vdf.iterrows()):
         pet = pets[row["PetName"]]
         clinic = clinics[row["Clinic"]]
-        vet = [v for v in staff.values() if v.is_same_as(row["AttendingVet"])][0]
+        vet: Staff = next([
+            v for v in staff.values() if v.is_same_as(row["AttendingVet"])
+        ])  # ty: ignore
+
+        visit = Visit(
+            visit_ID=i,
+            pet_ID=pet.pet_ID,
+            vet_ID=vet.staff_ID,
+            clinic_ID=clinic.clinic_ID,
+            invoice_number=row["InvoiceNo"],
+            visit_date=row["VisitDate"],
+            visit_type=row["VisitType"],
+            pet_weight_pounds=row["PetWeight"],
+            amount_paid=row["AmountPaid"],
+            payment_method=row["PaymentMethod"],
+        )
+        visit_services = create_visit_services(row["Services"], services, i)
 
 
 def parse_visits_rows(df: DataFrame) -> DataFrame:

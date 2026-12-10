@@ -27,15 +27,15 @@ class Address:
 
 @dataclass
 class Owner:
-    oid: int
+    owner_ID: int
     first_name: str
     last_name: str
-    phone_number: str
-    address: Address
-    pets: set["Pet"]
-    email: str | None = None
-    insurance: str | None = None
-    policy_no: str | None = None
+    phone_number_text: str
+    email_address_text: str
+    street_address: str
+    city: str
+    state: str
+    zip_code: str | None = None
 
     def key(self) -> str:
         return f"{self.first_name}{self.last_name}"
@@ -43,37 +43,39 @@ class Owner:
 
 @dataclass
 class Pet:
-    pid: int
-    name: str
-    dob: date
+    pet_ID: int
+    owner_ID: int
+    pet_name: str
+    date_of_birth: date
     sex: Literal["M", "F"]
     species: Literal["Dog", "Cat"]
     breed: str
-    weight: int
+    insurance_provider: str | None = None
+    policy_number: str | None = None
 
     def __eq__(self, other):
-        return self.name == other.name
+        return self.pet_name == other.pet_name
 
 
 @dataclass
 class Clinic:
-    cid: int
-    name: str
-    phone_no: str
+    clinic_ID: int
+    clinic_name: str
+    phone_number_text: str
 
 
 @dataclass
 class Service:
-    sid: int
-    name: str
-    category: str
+    service_ID: int
+    service_name: str
+    service_type: str
     cost: float
 
 
 @dataclass
 class Medication:
-    mid: int
-    name: str
+    medication_ID: int
+    medication_name: str
     category: str
     form: str
     measurement: str
@@ -118,39 +120,27 @@ def load_data_from_excel() -> dict[str, DataFrame]:
 def create_owner(df: Series, idx: int) -> Owner:
     address = Address(df["OwnerAddress"])
     customer = Owner(
-        oid=idx,
+        owner_ID=idx,
         first_name=df["OwnerFirstName"],
         last_name=df["OwnerLastName"],
-        phone_number=df["OwnerPhone"],
-        address=address,
-        pets=set(),
-        email=df["OwnerEmail"],
-        insurance=df["InsuranceProvider"],
-        policy_no=df["PolicyNumber"],
+        phone_number_text=df["OwnerPhone"],
+        email_address_text=df["OwnerEmail"],
+        street_address=address.address,
+        city=address.city,
+        state=address.state,
+        zip_code=address.zip_code,
     )
 
     return customer
-
-
-def create_pet(df: Series, idx: int) -> Pet:
-    pet = Pet(
-        pid=idx,
-        name=df["PetName"],
-        dob=clean_date(df["PetDOB"]),
-        sex=df["PetSex"],
-        species=df["Species"],
-        breed=df["Breed"],
-        weight=int(df["PetWeight"]),
-    )
-
-    return pet
 
 
 def create_clinics(df: DataFrame) -> dict[str, Clinic]:
     df = df.transform({"ClinicPhone": clean_phone_num})
     clinics = {
         row["ClinicName"]: Clinic(
-            cid=i, name=row["ClinicName"], phone_no=row["ClinicPhone"]
+            clinic_ID=i,
+            clinic_name=row["ClinicName"],
+            phone_number_text=row["ClinicPhone"],
         )
         for i, (_, row) in enumerate(df.iterrows())
     }
@@ -168,7 +158,10 @@ def create_owners(visits: DataFrame) -> dict[str, Owner]:
 def create_services(df: DataFrame) -> dict[str, Service]:
     return {
         row["Name"]: Service(
-            sid=i, name=row["Name"], category=row["Category"], cost=row["Cost"]
+            service_ID=i,
+            service_name=row["Name"],
+            service_type=row["Category"],
+            cost=row["Cost"],
         )
         for i, (_, row) in enumerate(df.iterrows())
     }
@@ -177,8 +170,8 @@ def create_services(df: DataFrame) -> dict[str, Service]:
 def create_medications(df: DataFrame) -> dict[str, Medication]:
     return {
         row["Name"]: Medication(
-            mid=i,
-            name=row["Name"],
+            medication_ID=i,
+            medication_name=row["Name"],
             category=row["Category"],
             form=row["Form"],
             measurement=row["Measurement"],
@@ -225,7 +218,9 @@ if __name__ == "__main__":
     # for d in ["2008/01/02", "2008-01-03", "01/04/2008"]:
     #     print(clean_dob(d))
 
-    sheets = load_data_from_excel()
-    visits = sheets["visit"]
-    visits["VisitDate"] = visits["VisitDate"].transform(clean_date)
-    print(visits.head())
+    # sheets = load_data_from_excel()
+    # visits = sheets["visit"]
+    # visits["VisitDate"] = visits["VisitDate"].transform(clean_date)
+    # print(visits.head())
+
+    print(Medication.__dataclass_fields__.keys())

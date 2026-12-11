@@ -1,7 +1,7 @@
 [project]
 name = "vet-clinic"
-version = "0.1.0"
-description = "Add your description here"
+version = "1.0.0"
+description = "PawsWell Veterinary Group: synthetic 0NF visit data, a Python ETL to 3NF, and a MySQL database with business queries"
 readme = "README.md"
 authors = [
     { name = "Justin Pallansch", email = "pallanschja@gmail.com" }
@@ -15,8 +15,8 @@ dependencies = [
 ]
 
 [project.scripts]
-vet-clinic = "vet_clinic:main"
 gen-data = "vet_clinic.gen_data.generator:main"
+etl = "vet_clinic.etl.etl:run_pipeline"
 
 [build-system]
 requires = ["uv_build>=0.12.19,<0.13.0"]

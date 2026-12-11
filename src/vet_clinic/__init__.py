@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from vet-clinic!")
+"""PawsWell Veterinary Group: data generator and ETL."""

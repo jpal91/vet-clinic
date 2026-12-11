@@ -1,0 +1,78 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="Page-1" id="eWWeh0tFi7r3dXnNTPSs">
+    <mxGraphModel dx="1110" dy="1572" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="ufVyZxqu2u1vsivqKIYD-38" edge="1" parent="1" source="BQWBaX4wyedQ40PFbGJd-1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;endArrow=ERoneToMany;endFill=0;startArrow=ERone;startFill=0;labelPlacement=auto;" target="BQWBaX4wyedQ40PFbGJd-2" value="An owner owns&amp;nbsp;&lt;div&gt;one or more pet(s)&lt;/div&gt;">
+          <mxGeometry relative="1" y="24" as="geometry">
+            <mxPoint as="offset" />
+            <mxPoint x="299.9999999999999" y="441" as="sourcePoint" />
+            <mxPoint x="370" y="369" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ufVyZxqu2u1vsivqKIYD-39" edge="1" parent="1" source="BQWBaX4wyedQ40PFbGJd-2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.171;exitY=0.989;exitDx=0;exitDy=0;entryX=0.75;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;endArrow=ERoneToMany;endFill=0;startArrow=ERone;startFill=0;exitPerimeter=0;" target="BQWBaX4wyedQ40PFbGJd-4" value="A pet has one&lt;div&gt;or more visit(s)&lt;/div&gt;">
+          <mxGeometry relative="1" x="0.5206" as="geometry">
+            <mxPoint as="offset" />
+            <mxPoint x="405" y="538" as="sourcePoint" />
+            <mxPoint x="405" y="644" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="Sbw01GxKX4T5SN8O6LJR-1" edge="1" parent="1" source="BQWBaX4wyedQ40PFbGJd-4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=1;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;startArrow=ERzeroToMany;startFill=0;endArrow=ERoneToMany;endFill=0;exitX=1;exitY=0.75;exitDx=0;exitDy=0;" target="BQWBaX4wyedQ40PFbGJd-3" value="Technicians assist&lt;div&gt;on zero or more visits&lt;/div&gt;">
+          <mxGeometry relative="1" x="-0.0937" as="geometry">
+            <mxPoint as="offset" />
+            <mxPoint x="390" y="570" as="sourcePoint" />
+            <mxPoint x="630" y="506" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ufVyZxqu2u1vsivqKIYD-40" edge="1" parent="1" source="BQWBaX4wyedQ40PFbGJd-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.75;entryY=1;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;startArrow=ERone;startFill=0;endArrow=ERoneToMany;endFill=0;" target="BQWBaX4wyedQ40PFbGJd-4" value="A clinic hosts&amp;nbsp;&lt;div&gt;one or more visits&lt;/div&gt;">
+          <mxGeometry relative="1" x="-0.7037" y="-40" as="geometry">
+            <mxPoint as="offset" />
+            <mxPoint x="510.0000000000001" y="683" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ufVyZxqu2u1vsivqKIYD-42" edge="1" parent="1" source="BQWBaX4wyedQ40PFbGJd-3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.135;exitY=0.971;exitDx=0;exitDy=0;defaultLabelBackgroundColor=page;endArrow=ERzeroToMany;endFill=0;startArrow=ERone;startFill=0;labelPlacement=auto;exitPerimeter=0;" value="A vet attends zero or more visits">
+          <mxGeometry relative="1" x="0.2327" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="543.5" y="530" />
+            </Array>
+            <mxPoint x="595" y="506" as="sourcePoint" />
+            <mxPoint x="360" y="530" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ufVyZxqu2u1vsivqKIYD-43" edge="1" parent="1" source="BQWBaX4wyedQ40PFbGJd-4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;endArrow=ERoneToMany;endFill=0;startArrow=ERzeroToMany;startFill=0;entryX=0.25;entryY=0;entryDx=0;entryDy=0;exitX=0.25;exitY=1;exitDx=0;exitDy=0;" target="BQWBaX4wyedQ40PFbGJd-5" value="A visit includes one&amp;nbsp;&lt;div&gt;or more service(s);&lt;/div&gt;&lt;div&gt;services are included&lt;/div&gt;&lt;div&gt;in zero&amp;nbsp;&lt;span style=&quot;background-color: transparent; color: light-dark(#000000, var(--ge-light-color, #ffffff));&quot;&gt;or more visits&lt;/span&gt;&lt;/div&gt;">
+          <mxGeometry relative="1" y="-25" as="geometry">
+            <mxPoint as="offset" />
+            <mxPoint x="430" y="740" as="sourcePoint" />
+            <mxPoint x="299.9999999999999" y="779" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="6f4t_h5DviDS4ELwkbXx-2" edge="1" parent="1" source="BQWBaX4wyedQ40PFbGJd-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;defaultLabelBackgroundColor=page;endArrow=ERoneToMany;endFill=0;entryX=0.858;entryY=1.022;entryDx=0;entryDy=0;entryPerimeter=0;startArrow=ERone;startFill=0;" target="BQWBaX4wyedQ40PFbGJd-3" value="A clinic employs&amp;nbsp;&lt;div&gt;one or more staff&lt;/div&gt;">
+          <mxGeometry relative="1" x="-0.0621" as="geometry">
+            <mxPoint as="offset" />
+            <mxPoint x="658.56" y="506.80600000000004" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="BQWBaX4wyedQ40PFbGJd-1" parent="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;align=center;" value="Owner" vertex="1">
+          <mxGeometry height="40" width="100" x="210" y="414" as="geometry" />
+        </mxCell>
+        <mxCell id="BQWBaX4wyedQ40PFbGJd-2" parent="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;align=center;" value="Pet" vertex="1">
+          <mxGeometry height="40" width="100" x="410" y="414" as="geometry" />
+        </mxCell>
+        <mxCell id="BQWBaX4wyedQ40PFbGJd-3" parent="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;align=center;" value="Staff" vertex="1">
+          <mxGeometry height="40" width="100" x="530" y="414" as="geometry" />
+        </mxCell>
+        <mxCell id="BQWBaX4wyedQ40PFbGJd-4" parent="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;align=center;" value="Visit" vertex="1">
+          <mxGeometry height="60" width="100" x="260" y="520" as="geometry" />
+        </mxCell>
+        <mxCell id="BQWBaX4wyedQ40PFbGJd-5" parent="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;align=center;" value="Service" vertex="1">
+          <mxGeometry height="40" width="100" x="260" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="BQWBaX4wyedQ40PFbGJd-6" parent="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;align=center;" value="Clinic" vertex="1">
+          <mxGeometry height="40" width="100" x="410" y="640" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

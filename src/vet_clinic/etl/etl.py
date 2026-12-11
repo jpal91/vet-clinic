@@ -331,6 +331,7 @@ def parse_visits_rows(df: DataFrame) -> DataFrame:
         "ClinicPhone": clean_phone_num,
         "OwnerPhone": clean_phone_num,
         "PetWeightLbs": int,
+        "InvoiceNo": int,
         "InvoiceTotal": float,
         "AmountPaid": float,
     }).sort_values(by="InvoiceNo")
@@ -378,7 +379,7 @@ def create_normalized_excel(cleaned: dict[str, list[ToExcel]]):
 
 
 def gen_sql(cleaned: dict[str, list[ToExcel]]):
-    path = SQL_PATH / "002_seed.sql"
+    path = SQL_PATH / "migrations" / "002_seed.sql"
     out = ""
     for key, table in cleaned.items():
         columns = f"({','.join(table[0].columns())})"

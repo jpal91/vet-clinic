@@ -1,3 +1,17 @@
+"""Generate the synthetic 0NF visit log, `data/PawsWell_Visits_0nf.xlsx`.
+
+The simulation creates four clinics, then keeps adding customers and their pets
+until there are enough visits. Each pet's visits are simulated as a timeline
+(see `Pet.simulate`), driven by the rules in `data/visit_types.json`.
+
+The output is deliberately messy, like a real spreadsheet: every row repeats the
+owner, pet and clinic details, lists are packed into single cells, and dates,
+vet names, phone numbers and addresses are written inconsistently.
+
+Run it with `uv run gen-data`. Faker is seeded (see `faker_instance.py`), so the
+same seed always produces the same workbook.
+"""
+
 import csv
 import heapq
 from collections import OrderedDict
@@ -29,6 +43,7 @@ fake.add_provider(VetProvider)
 fake.add_provider(DirtyAddressProvider)
 fake.add_provider(PetProvider)
 
+# Visits are only recorded inside this window (the clinic opened in 2020).
 WINDOW_START, WINDOW_END = date(2020, 1, 1), date(2026, 9, 30)
 VISIT_TYPES = load_visit_types()
 SERVICES = get_services()
@@ -36,11 +51,14 @@ MEDICATIONS = get_medications()
 
 
 def random_chance(prob: float):
+    """Return True with probability `prob` (0 to 1)."""
     return fake.random.random() <= prob
 
 
 @dataclass
 class Visit:
+    """One simulated visit. The invoice number is assigned when it is written."""
+
     visit_date: date
     visit_type: str
     pet: "Pet"
@@ -50,6 +68,13 @@ class Visit:
     invoice_no: int | None = None
 
     def data_row(self):
+        """Return the visit as one 0NF row, in `VISITS_COLUMNS` order.
+
+        This is where the mess is added: a random date format, a random
+        spelling of the vet's name, the owner's address as of this visit, and
+        services, prescriptions and technicians joined with ";". Payment
+        (full, partial or none) is also decided here.
+        """
         owner = self.pet.owner
         clinic = self.pet.owner.clinic
         total_due = self.invoiced_total()
@@ -97,10 +122,17 @@ class Visit:
         ]
 
     def invoiced_total(self):
+        """Return the invoice total: the sum of the services' list prices."""
         return sum(s.cost for s in self.services)
 
 
 class Pet:
+    """A pet and its life: birth, first visit, spay/neuter and death dates.
+
+    The dates are chosen when the pet is created; `simulate()` then turns them
+    into a list of visits.
+    """
+
     def __init__(self, owner: "Customer"):
         self.name = fake.pet_name()
         self.dob = fake.date_between(
@@ -118,8 +150,12 @@ class Pet:
         )
         self.breed = breed
 
+        # Service name -> pet's age in days when it was last given; used to
+        # skip services (such as vaccines) that are not due yet.
         self.interval_map: dict[str, int] = {}
         self.alive = True
+        # Lifespan of 8 to 20 years, but always alive for at least the first
+        # month of the window so the pet has room for a first visit.
         self.death_date = fake.date_between(
             self.dob + timedelta(days=365 * 8), self.dob + timedelta(365 * 20)
         )
@@ -134,6 +170,8 @@ class Pet:
         spn_min, spn_max, prob = VISIT_TYPES["Surgery"].spay_neuter_info()
         self.sn_date = None
 
+        # Pets young enough at their first visit start intact and may get a
+        # planned spay/neuter. Older pets are assumed already fixed (80%).
         if age_at_first < spn_max:
             self.intact = True
 
@@ -156,12 +194,20 @@ class Pet:
         return dirty_date(self.dob)
 
     def simulate(self) -> list[Visit]:
+        """Simulate the pet's visits inside the window, in date order.
+
+        A min-heap holds the next scheduled date for each visit type, as
+        (date, visit type, planned spay/neuter). The earliest one is popped,
+        turned into a visit, and that type's following date is pushed back.
+        The loop ends at the window's end or after the End of Life Care visit.
+        """
         heap: list[tuple[date, str, bool]] = []
         visits = []
 
         if self.sn_date:
             heapq.heappush(heap, (self.sn_date, "Surgery", True))
 
+        # Seed the heap with each visit type's first date.
         for vt in VISIT_TYPES.values():
             if vt.schedule.kind == "once":
                 heapq.heappush(heap, (self.first_visit_date, "Initial Visit", False))
@@ -191,6 +237,15 @@ class Pet:
         return visits
 
     def build_visit(self, when: date, vt: VisitType, planned_neuter=False) -> Visit:
+        """Pick the services and medications for one visit of type `vt`.
+
+        Each service rule in the visit type is applied with its probability.
+        Options are filtered by the pet's age, sex, species and intact status,
+        and by how long ago the service was last given; one option is then
+        picked by weight. On a planned spay/neuter (`planned_neuter`), one-of
+        groups are limited to the spay/neuter options. The pet's weight drifts
+        a little after each visit.
+        """
         age_days = (when - self.dob).days
         services = []
         medications = []
@@ -277,6 +332,15 @@ class Pet:
         )
 
     def next_visit(self, vt_name: str, last: date):
+        """Return the next date for a visit type after `last`, or None.
+
+        - once / terminal: no repeat.
+        - recurring: `interval_days` later, plus or minus `jitter_days`, with a
+          chance of skipping one interval; pushed later until the pet is old
+          enough, and dropped if the pet would no longer be alive.
+        - random: an exponential gap, so visits arrive at `annual_rate` per
+          year on average, raised by `senior_multiplier` from age 7.
+        """
         vt = VISIT_TYPES[vt_name]
 
         if vt.schedule.kind == "once" or vt.schedule.kind == "terminal":
@@ -318,6 +382,7 @@ class Pet:
             return last + timedelta(days=gap_days)
 
     def insurance_policy(self):
+        """Return a unique policy number in the insurer's format, or None."""
         if not self.owner.insurance:
             return
 
@@ -336,6 +401,13 @@ class Pet:
 
 
 class Customer:
+    """A pet owner. Owns one to three pets and uses a single clinic.
+
+    About 10% have no email, and 25% move once during the window, so their
+    address changes partway through their visit history.
+    """
+
+    # Weighted choices: number of pets per owner, and how each invoice is paid.
     pet_dist: ClassVar[OrderedDict] = OrderedDict([(1, 0.7), (2, 0.25), (3, 0.05)])
     payment_amt: ClassVar[OrderedDict] = OrderedDict([
         ("full", 0.9),
@@ -350,6 +422,7 @@ class Customer:
         self.email_address = self._gen_email_address() if random_chance(0.9) else None
         self.address = fake.dirty_address()
         self.old_address = fake.dirty_address()
+        # Move date; WINDOW_START means the owner never moved.
         self.moved = (
             fake.date_between(WINDOW_START, WINDOW_END)
             if random_chance(0.25)
@@ -367,12 +440,14 @@ class Customer:
         return fake.random_elements(self.pet_dist, length=1, use_weighting=True)[0]
 
     def customer_address(self, when: date):
+        """Return the address the owner had on date `when`."""
         if when < self.moved:
             return self.old_address
         else:
             return self.address
 
     def paid_amount(self):
+        """Pick how an invoice is paid: "full", "partial" or "none"."""
         return fake.random_elements(self.payment_amt, length=1, use_weighting=True)[0]
 
     def _gen_email_address(self):
@@ -394,6 +469,11 @@ class Veterinarian:
 
     @property
     def dirty_name(self) -> str:
+        """Return the vet's name the way staff might write it on a visit row.
+
+        One of "Dr. Last" (1 in 4), "Dr. F. Last" (1 in 4) or "Last, First"
+        (1 in 2). The clinic sheet always has the clean "First Last".
+        """
         pick = fake.random_int(0, 3)
 
         match pick:
@@ -407,6 +487,8 @@ class Veterinarian:
 
 
 class Clinic:
+    """A PawsWell location with three vets and five technicians."""
+
     def __init__(self):
         self.street_name = fake.street_name()
         self.name = "PawsWell - " + self.street_name
@@ -419,6 +501,11 @@ class Clinic:
 
 
 def generate_visits(target: int) -> tuple[list[Visit], list[Clinic]]:
+    """Add customers and simulate their pets until there are `target` visits.
+
+    The last customer's pets are simulated in full, so the total can go a
+    little over `target`. Visits are returned in date order.
+    """
     clinics = [Clinic() for _ in range(4)]
     visits: list[Visit] = []
     while len(visits) < target:
@@ -471,6 +558,11 @@ MEDICATIONS_COLUMNS = [
 
 
 def write_csv(visits: list[Visit], path: Path, start_invoice: int | None = None) -> int:
+    """Write only the visit log as a CSV. Not used by `main`; kept as an option.
+
+    Invoice numbers are assigned in date order, starting at `start_invoice` or
+    at a random 5-digit number.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     invoice_no = (
         start_invoice if start_invoice is not None else fake.random_int(10_000, 99_999)
@@ -499,6 +591,12 @@ def write_xlsx(
     path: Path,
     start_invoice: int | None = None,
 ):
+    """Write the 0NF workbook: the visit log plus three supplement sheets.
+
+    Invoice numbers are assigned in date order, starting at `start_invoice` or
+    at a random 5-digit number. The supplement sheets hold the clinic roster
+    and the service and medication lists, as a clinic would keep them.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     invoice_no = (
         start_invoice if start_invoice is not None else fake.random_int(10_000, 99_999)
@@ -556,6 +654,7 @@ def write_xlsx(
 
 
 def main(count=2000):
+    """Entry point for `uv run gen-data`: simulate about `count` visits."""
     visits, clinics = generate_visits(count)
     write_xlsx(visits, clinics, DATA_PATH / "PawsWell_Visits_0nf.xlsx")
 
